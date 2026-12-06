@@ -140,7 +140,6 @@ in {
         StateDirectory = "psychonaut-bot";
         LoadCredential = [ "bot-token:${cfg.botTokenFile}" "api-key:${cfg.apiKeyFile}" ];
       };
-      restartTriggers = [config-base];
     };
   };
 }
