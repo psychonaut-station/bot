@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-      - run: bun install
+      - run: bun install --frozen-lockfile
       - run: bun run lint
       - run: bun run build
       - uses: actions/upload-artifact@v4
@@ -24,3 +24,7 @@ jobs:
           path: |
             dist/bot
           if-no-files-found: error
+      - name: Check nix/bun.nix is up to date
+        run: |
+          bun run nix:lock
+          git diff --exit-code -- nix/bun.nix || { echo "::error::nix/bun.nix is stale, run 'bun run nix:lock' and commit it"; exit 1; }

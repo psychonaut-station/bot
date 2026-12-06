@@ -7,12 +7,14 @@
     "watch": "tsc && bun run --watch src/index.ts",
     "build": "tsc && bun build src/index.ts --compile --outfile dist/bot",
     "lint": "eslint .",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "nix:lock": "bun2nix -o nix/bun.nix"
   },
   "devDependencies": {
-    "@types/bun": "latest",
+    "@types/bun": "^1.4.5",
     "@typescript-eslint/eslint-plugin": "^7.18.0",
     "@typescript-eslint/parser": "^7.18.0",
+    "bun2nix": "^2.1.2",
     "eslint": "^8.57.1",
     "eslint-config-prettier": "^9.1.0",
     "eslint-plugin-prettier": "^5.2.5",
