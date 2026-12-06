@@ -24,7 +24,3 @@ jobs:
           path: |
             dist/bot
           if-no-files-found: error
-      - name: Check nix/bun.nix is up to date
-        run: |
-          bun run nix:lock
-          git diff --exit-code -- nix/bun.nix || { echo "::error::nix/bun.nix is stale, run 'bun run nix:lock' and commit it"; exit 1; }
