@@ -6,8 +6,6 @@ README.md
 .git
 .github
 .vscode
-.eslintrc.yml
-.prettierignore
-.prettierrc.yml
+biome.json
 config.example.toml
 tools
