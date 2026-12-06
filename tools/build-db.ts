@@ -1,33 +1,32 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-
-import { Database } from 'bun:sqlite';
-import * as imgkit from 'imgkit';
+import { Database } from "bun:sqlite";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import * as imgkit from "imgkit";
 
 const archiveRoot = process.argv[2];
-const dbPath = process.argv[3] ?? 'characters.db';
+const dbPath = process.argv[3] ?? "characters.db";
 
 if (!archiveRoot) {
-	console.error('Usage: bun build-db.ts <archive-root> [output.db]');
-	console.error('Example: bun build-db.ts ./archive characters.db');
-	process.exit(1);
+    console.error("Usage: bun build-db.ts <archive-root> [output.db]");
+    console.error("Example: bun build-db.ts ./archive characters.db");
+    process.exit(1);
 }
 
-const charactersDir = join(archiveRoot, 'characters');
-const roundsDir = join(archiveRoot, 'rounds');
+const charactersDir = join(archiveRoot, "characters");
+const roundsDir = join(archiveRoot, "rounds");
 
 if (!existsSync(charactersDir)) {
-	console.error(`Error: characters directory not found → ${charactersDir}`);
-	process.exit(1);
+    console.error(`Error: characters directory not found → ${charactersDir}`);
+    process.exit(1);
 }
 if (!existsSync(roundsDir)) {
-	console.error(`Error: rounds directory not found → ${roundsDir}`);
-	process.exit(1);
+    console.error(`Error: rounds directory not found → ${roundsDir}`);
+    process.exit(1);
 }
 
 const db = new Database(dbPath, { create: true });
-db.run('PRAGMA journal_mode = WAL');
-db.run('PRAGMA synchronous = NORMAL');
+db.run("PRAGMA journal_mode = WAL");
+db.run("PRAGMA synchronous = NORMAL");
 
 db.run(`
   CREATE TABLE IF NOT EXISTS characters (
@@ -62,57 +61,53 @@ db.run(`
   )
 `);
 
-db.run('CREATE INDEX IF NOT EXISTS idx_char_ckey ON characters(ckey)');
-db.run('CREATE INDEX IF NOT EXISTS idx_char_name ON characters(name)');
-db.run('CREATE INDEX IF NOT EXISTS idx_char_icon ON characters(icon)');
+db.run("CREATE INDEX IF NOT EXISTS idx_char_ckey ON characters(ckey)");
+db.run("CREATE INDEX IF NOT EXISTS idx_char_name ON characters(name)");
+db.run("CREATE INDEX IF NOT EXISTS idx_char_icon ON characters(icon)");
 
-function* walkMetadata(
-	dir: string
-): Generator<{ path: string; parts: string[] }> {
-	for (const entry of readdirSync(dir, { withFileTypes: true })) {
-		const full = join(dir, entry.name);
-		if (entry.isDirectory()) {
-			yield* walkMetadata(full);
-		} else if (entry.name === 'metadata.json') {
-			const rel = full.slice(roundsDir.length + 1);
-			const parts = rel.split(/[/\\]/);
-			yield { path: full, parts };
-		}
-	}
+function* walkMetadata(dir: string): Generator<{ path: string; parts: string[] }> {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) {
+            yield* walkMetadata(full);
+        } else if (entry.name === "metadata.json") {
+            const rel = full.slice(roundsDir.length + 1);
+            const parts = rel.split(/[/\\]/);
+            yield { path: full, parts };
+        }
+    }
 }
 
-console.log('📂 Scanning and encoding character icons…');
+console.log("📂 Scanning and encoding character icons…");
 const iconData = new Map<string, string>();
 for (const file of readdirSync(charactersDir)) {
-	if (file.endsWith('.png')) {
-		// const b64 = readFileSync(join(charactersDir, file)).toString("base64");
-		// iconData.set(file, `data:image/png;base64,${b64}`);
+    if (file.endsWith(".png")) {
+        // const b64 = readFileSync(join(charactersDir, file)).toString("base64");
+        // iconData.set(file, `data:image/png;base64,${b64}`);
 
-		// const image = await new Bun.Image(join(charactersDir, file));
-		// if only bun could crop :(
+        // const image = await new Bun.Image(join(charactersDir, file));
+        // if only bun could crop :(
 
-		const buffer = Buffer.from(
-			await Bun.file(join(charactersDir, file)).arrayBuffer()
-		);
-		const resized = await imgkit.resize(buffer, {
-			width: 1024,
-			height: 1024,
-			filter: 'nearest',
-		});
-		const cropped = await imgkit.crop(resized, {
-			x: 120,
-			y: 0,
-			width: 256,
-			height: 256,
-		});
-		const png = await imgkit.toPng(cropped, { compression: 9 });
+        const buffer = Buffer.from(await Bun.file(join(charactersDir, file)).arrayBuffer());
+        const resized = await imgkit.resize(buffer, {
+            width: 1024,
+            height: 1024,
+            filter: "nearest",
+        });
+        const cropped = await imgkit.crop(resized, {
+            x: 120,
+            y: 0,
+            width: 256,
+            height: 256,
+        });
+        const png = await imgkit.toPng(cropped, { compression: 9 });
 
-		iconData.set(file, `data:image/png;base64,${png.toString('base64')}`);
-	}
+        iconData.set(file, `data:image/png;base64,${png.toString("base64")}`);
+    }
 }
 console.log(`   ${iconData.size} icons encoded.`);
 
-console.log('📋 Processing round metadata files…');
+console.log("📋 Processing round metadata files…");
 
 const insertRound = db.prepare(`
   INSERT OR IGNORE INTO rounds (round_id, year, month, day, metadata_path)
@@ -136,79 +131,73 @@ let roundCount = 0;
 let entryCount = 0;
 
 db.transaction(() => {
-	for (const { path: metaPath, parts } of walkMetadata(roundsDir)) {
-		// parts: ["2026", "06", "03", "round-10446", "metadata.json"]
-		const [year, month, day, roundId] = parts;
-		if (!year || !month || !day || !roundId) continue;
+    for (const { path: metaPath, parts } of walkMetadata(roundsDir)) {
+        // parts: ["2026", "06", "03", "round-10446", "metadata.json"]
+        const [year, month, day, roundId] = parts;
+        if (!year || !month || !day || !roundId) continue;
 
-		let raw: Record<string, { name: string; ckey: string; icon: string }>;
+        let raw: Record<string, { name: string; ckey: string; icon: string }>;
 
-		try {
-			raw = JSON.parse(readFileSync(metaPath, 'utf8'));
-		} catch {
-			console.warn(`  ⚠️  Could not read: ${metaPath}`);
-			continue;
-		}
+        try {
+            raw = JSON.parse(readFileSync(metaPath, "utf8"));
+        } catch {
+            console.warn(`  ⚠️  Could not read: ${metaPath}`);
+            continue;
+        }
 
-		insertRound.run({
-			$round_id: roundId,
-			$year: year,
-			$month: month,
-			$day: day,
-			$metadata_path: metaPath,
-		});
+        insertRound.run({
+            $round_id: roundId,
+            $year: year,
+            $month: month,
+            $day: day,
+            $metadata_path: metaPath,
+        });
 
-		for (const entry of Object.values(raw)) {
-			const { name, ckey, icon } = entry;
-			if (!icon || !name || !ckey) continue;
+        for (const entry of Object.values(raw)) {
+            const { name, ckey, icon } = entry;
+            if (!icon || !name || !ckey) continue;
 
-			insertRoundChar.run({
-				$round_id: roundId,
-				$icon: icon,
-				$name: name,
-				$ckey: ckey,
-			});
-			upsertChar.run({
-				$icon: icon,
-				$ckey: ckey,
-				$name: name,
-				$icon_data: iconData.get(icon) ?? null,
-			});
+            insertRoundChar.run({
+                $round_id: roundId,
+                $icon: icon,
+                $name: name,
+                $ckey: ckey,
+            });
+            upsertChar.run({
+                $icon: icon,
+                $ckey: ckey,
+                $name: name,
+                $icon_data: iconData.get(icon) ?? null,
+            });
 
-			entryCount++;
-		}
+            entryCount++;
+        }
 
-		roundCount++;
-	}
+        roundCount++;
+    }
 })();
 
 console.log(`   ${roundCount} rounds processed, ${entryCount} entries read.`);
 
 // Force WAL checkpoint so data is flushed to the main DB file
-db.run('PRAGMA wal_checkpoint(TRUNCATE)');
+db.run("PRAGMA wal_checkpoint(TRUNCATE)");
 
-const { c: totalChars } = db
-	.query('SELECT COUNT(*) as c FROM characters')
-	.get() as any;
+const { c: totalChars } = db.query("SELECT COUNT(*) as c FROM characters").get() as any;
 const { m: matched } = db
-	.query('SELECT COUNT(*) as m FROM characters WHERE icon_data IS NOT NULL')
-	.get() as any;
+    .query("SELECT COUNT(*) as m FROM characters WHERE icon_data IS NOT NULL")
+    .get() as any;
 const { u: unmatched } = db
-	.query('SELECT COUNT(*) as u FROM characters WHERE icon_data IS NULL')
-	.get() as any;
-const { r: totalRounds } = db
-	.query('SELECT COUNT(*) as r FROM rounds')
-	.get() as any;
+    .query("SELECT COUNT(*) as u FROM characters WHERE icon_data IS NULL")
+    .get() as any;
+const { r: totalRounds } = db.query("SELECT COUNT(*) as r FROM rounds").get() as any;
 
 const dbSize = Bun.file(dbPath).size;
 const dbSizeMB = (dbSize / 1024 / 1024).toFixed(2);
 
-console.log('\n✅ Done!');
+console.log("\n✅ Done!");
 console.log(`   Database    : ${resolve(dbPath)}`);
 console.log(`   DB size     : ${dbSizeMB} MB`);
-console.log(
-	`   Characters  : ${totalChars} (${matched} with icon, ${unmatched} missing icon)`
-);
+console.log(`   Characters  : ${totalChars} (${matched} with icon, ${unmatched} missing icon)`);
 console.log(`   Rounds      : ${totalRounds}`);
 console.log(`   Icon pool   : ${iconData.size} files`);
 
