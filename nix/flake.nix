@@ -24,8 +24,20 @@
     bun2nix,
     ...
   }: let
+    inherit (nixpkgs) lib;
     systems = ["x86_64-linux" "aarch64-linux"];
-    forAllSystems = nixpkgs.lib.genAttrs systems;
+    forAllSystems = lib.genAttrs systems;
+
+    buildTest = forAllSystems (system: {
+      package-build = self.packages.${system}.default;
+    });
+    # NixOS VM tests need KVM, which only the x86_64 CI runner has
+    moduleTest.x86_64-linux = {
+      module = import ./tests/module.nix {
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        module = self.nixosModules.default;
+      };
+    };
   in {
     packages = forAllSystems (system: {
       default = nixpkgs.legacyPackages.${system}.callPackage ./package.nix {
@@ -43,8 +55,6 @@
       services.psychonaut-bot.package = lib.mkDefault self.packages.${pkgs.stdenv.hostPlatform.system}.default;
     };
 
-    checks = forAllSystems (system: {
-      package-build = self.packages.${system}.default;
-    });
+    checks = lib.foldl' lib.recursiveUpdate {} [buildTest moduleTest];
   };
 }

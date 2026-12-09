@@ -6,8 +6,8 @@
 }: let
   inherit (lib) mkOption mkIf types;
   cfg = config.services.psychonaut-bot;
-  toml = pkgs.formats.toml {};
   stateDir = "/var/lib/psychonaut-bot";
+  toml = pkgs.formats.toml {};
   config-base = toml.generate "bot-config.toml" cfg.config;
 in {
   options = {
@@ -21,18 +21,6 @@ in {
       package = mkOption {
         type = types.package;
         description = "The psychonaut-bot package to run. Defaults to the package built by this flake.";
-      };
-
-      user = mkOption {
-        type = types.str;
-        default = "psychonaut-bot";
-        description = "The user to run the psychonaut-bot service as.";
-      };
-
-      group = mkOption {
-        type = types.str;
-        default = "psychonaut-bot";
-        description = "The group to run the psychonaut-bot service as.";
       };
 
       botTokenFile = mkOption {
@@ -67,7 +55,8 @@ in {
             data_dir = mkOption {
               type = types.str;
               default = stateDir;
-              description = "Writable data directory of the bot. The service's StateDirectory by default; any other path is created with tmpfiles.";
+              readOnly = true;
+              description = "Writable data directory of the bot, always the service's StateDirectory because the service runs with DynamicUser.";
             };
             bot_token = mkOption {
               type = types.str;
@@ -98,19 +87,6 @@ in {
   config = mkIf cfg.enable {
     services.psychonaut-bot.config.log.path = lib.mkForce "/dev/null";
 
-    users.users."${cfg.user}" = {
-      isSystemUser = true;
-      group = cfg.group;
-    };
-    users.groups."${cfg.group}" = {};
-
-    systemd.tmpfiles.settings."10-psychonaut-bot" = mkIf (cfg.config.data_dir != stateDir) {
-      ${cfg.config.data_dir}.d = {
-        inherit (cfg) user group;
-        mode = "0750";
-      };
-    };
-
     systemd.services.psychonaut-bot = {
       description = "Psychonaut Discord Bot";
       wantedBy = ["multi-user.target"];
@@ -131,14 +107,42 @@ in {
         fi
       '';
       serviceConfig = {
-        User = cfg.user;
-        Group = cfg.group;
+        DynamicUser = true;
         ExecStart = lib.getExe cfg.package;
         Restart = "on-failure";
         RestartSec = "10s";
         RuntimeDirectory = "psychonaut-bot";
         StateDirectory = "psychonaut-bot";
         LoadCredential = [ "bot-token:${cfg.botTokenFile}" "api-key:${cfg.apiKeyFile}" ];
+
+        # Hardening.
+        # MemoryDenyWriteExecute is left out on purpose, bun's JIT needs W+X memory.
+        CapabilityBoundingSet = "";
+        AmbientCapabilities = "";
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        PrivateDevices = true;
+        PrivateUsers = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        ProtectHostname = true;
+        ProtectClock = true;
+        ProtectKernelTunables = true;
+        ProtectKernelModules = true;
+        ProtectKernelLogs = true;
+        ProtectControlGroups = true;
+        ProtectProc = "invisible";
+        ProcSubset = "pid";
+        RestrictAddressFamilies = ["AF_INET" "AF_INET6" "AF_UNIX"];
+        RestrictNamespaces = true;
+        RestrictRealtime = true;
+        RestrictSUIDSGID = true;
+        LockPersonality = true;
+        RemoveIPC = true;
+        SystemCallArchitectures = "native";
+        SystemCallFilter = ["@system-service" "~@privileged" "~@resources"];
+        SystemCallErrorNumber = "EPERM";
+        UMask = "0077";
       };
     };
   };
